@@ -25,7 +25,7 @@ function esc(value) {
   }[ch]));
 }
 function fmt(value, digits = 0) {
-  if (!Number.isFinite(Number(value))) return '—';
+  if (value === null || value === undefined || value === '' || !Number.isFinite(Number(value))) return '—';
   return Number(value).toLocaleString('ru-RU', {
     minimumFractionDigits: digits,
     maximumFractionDigits: digits
@@ -79,6 +79,10 @@ function renderHome() {
       ${summary?.details?.length ? `<div class="details">${summary.details.map(item =>
         `<div><span>${esc(item.name)}</span><b>${money(item.value)}</b></div>`).join('')}</div>` : ''}
     </article>
+    ${summary && summary.confidence && summary.confidence !== 'high' ? `<article class="glass notice"><div class="dot">!</div><div>
+      <b>Сводку стоит проверить</b>
+      <p>${esc((summary.warnings || []).join('. ') || 'Формат сводки распознан не полностью.')}</p>
+    </div></article>` : ''}
     <div class="section-title"><h3>Потребление</h3><span>${esc(latest?.date || '')}</span></div>
     <div class="grid">
       ${meterCard('yellow', '⚡', 'Электричество Т1', latest?.t1, '', consumption?.t1)}
