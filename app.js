@@ -1,0 +1,306 @@
+const API_URL = 'https://script.google.com/macros/s/AKfycbyvQ_C9_34p-h5HituO5P-DGcs7ev0YBYQxh1ycEy4wyZLsvAHQQovt9MXuxonBD9dg/exec';
+const tg = window.Telegram?.WebApp;
+let state = null;
+let currentPage = 'home';
+
+const $ = (selector, root = document) => root.querySelector(selector);
+const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
+
+function haptic(type = 'light') {
+  try { tg?.HapticFeedback?.impactOccurred(type); } catch (_) {}
+}
+function notify(type) {
+  try { tg?.HapticFeedback?.notificationOccurred(type); } catch (_) {}
+}
+function toast(text) {
+  const el = $('#toast');
+  el.textContent = text;
+  el.classList.add('show');
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => el.classList.remove('show'), 2800);
+}
+function esc(value) {
+  return String(value ?? '').replace(/[&<>"']/g, ch => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[ch]));
+}
+function fmt(value, digits = 0) {
+  if (!Number.isFinite(Number(value))) return '—';
+  return Number(value).toLocaleString('ru-RU', {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits
+  });
+}
+function money(value) { return `${fmt(value, 2)} грн`; }
+
+async function api(action, payload = {}) {
+  if (!tg?.initData) throw new Error('Открой приложение из Telegram');
+  const response = await fetch(API_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({ action, initData: tg.initData, payload })
+  });
+  if (!response.ok) throw new Error('Сервер временно недоступен');
+  const result = await response.json();
+  if (!result.ok) throw new Error(result.error?.message || 'Ошибка сервера');
+  return result.data;
+}
+
+function go(page) {
+  currentPage = page;
+  $$('.page').forEach(el => el.classList.toggle('active', el.id === `page-${page}`));
+  $$('.tab').forEach(el => el.classList.toggle('active', el.dataset.page === page));
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  haptic('light');
+}
+
+function meterCard(iconClass, symbol, label, value, unit, delta) {
+  return `<article class="glass meter">
+    <div class="icon ${iconClass}">${symbol}</div>
+    <span>${label}</span><b>${fmt(value)} ${unit}</b>
+    <em>+${fmt(delta)} за период</em>
+  </article>`;
+}
+
+function renderHome() {
+  const { latest, consumption, summary, tariffs } = state;
+  $('#homeContent').innerHTML = `
+    <div class="eyebrow">Последняя сводка</div>
+    <h1>Всё по квартире —<br>в одном месте</h1>
+    <p class="lead">${esc(summary?.period || 'Показания, история и тарифы')}</p>
+    <article class="glass hero">
+      <small>К оплате по последней сводке</small>
+      <div class="amount">${fmt(summary?.total, 2)} <span>грн</span></div>
+      <p>Аренда и коммунальные услуги из последней сформированной сводки.</p>
+      <div class="split">
+        <div><span>Аренда</span><b>${money(summary?.rent)}</b></div>
+        <div><span>Коммуналка</span><b>${money(summary?.utilities)}</b></div>
+      </div>
+      ${summary?.details?.length ? `<div class="details">${summary.details.map(item =>
+        `<div><span>${esc(item.name)}</span><b>${money(item.value)}</b></div>`).join('')}</div>` : ''}
+    </article>
+    <div class="section-title"><h3>Потребление</h3><span>${esc(latest?.date || '')}</span></div>
+    <div class="grid">
+      ${meterCard('yellow', '⚡', 'Электричество Т1', latest?.t1, '', consumption?.t1)}
+      ${meterCard('purple', '◐', 'Электричество Т2', latest?.t2, '', consumption?.t2)}
+      ${meterCard('cyan', '●', 'Вода', latest?.water, 'м³', consumption?.water)}
+      ${meterCard('orange', '◆', 'Газ', latest?.gas, 'м³', consumption?.gas)}
+    </div>
+    <button class="cta" data-go="add">Внести новые показания</button>
+    ${tariffs?.stale ? `<article class="glass notice"><div class="dot">!</div><div>
+      <b>Тарифы требуют обновления</b>
+      <p>Последняя тарифная строка: ${esc(tariffs.date || 'дата не указана')}. Новый расчёт после внесения показаний будет предварительным, пока тарифы не обновят.</p>
+    </div></article>` : ''}
+  `;
+  bindGoButtons();
+}
+
+function field(name, label, previous, unit) {
+  return `<div class="field">
+    <label>${label} <span>было ${fmt(previous)}</span></label>
+    <div class="input-wrap">
+      <input inputmode="decimal" autocomplete="off" name="${name}" data-prev="${previous}" placeholder="${previous}">
+      <span class="unit">${unit}</span>
+    </div>
+    <div class="delta">Введите текущее значение</div>
+  </div>`;
+}
+
+function renderAdd() {
+  const latest = state.latest;
+  $('#addContent').innerHTML = `
+    <div class="eyebrow">Новые показания</div><h2>Внести показания</h2>
+    <p class="lead">Приложение сразу покажет потребление и не даст случайно ввести значение меньше предыдущего.</p>
+    <form id="readingsForm" class="glass form">
+      ${field('t1', 'Электричество Т1', latest.t1, 'кВт·ч')}
+      ${field('t2', 'Электричество Т2', latest.t2, 'кВт·ч')}
+      ${field('water', 'Вода', latest.water, 'м³')}
+      ${field('gas', 'Газ', latest.gas, 'м³')}
+    </form>
+    <button class="cta" id="saveBtn">Проверить и сохранить</button>
+    <article class="glass notice"><div class="dot">✓</div><div>
+      <b>Сначала проверка, потом запись</b>
+      <p>Перед сохранением покажем потребление за период и попросим подтверждение.</p>
+    </div></article>`;
+
+  $$('input[data-prev]').forEach(input => {
+    const delta = input.closest('.field').querySelector('.delta');
+    input.addEventListener('input', () => {
+      input.value = input.value.replace(/[^0-9.,]/g, '');
+      const value = Number(input.value.replace(',', '.'));
+      const prev = Number(input.dataset.prev);
+      if (!input.value || !Number.isFinite(value)) {
+        delta.textContent = 'Введите текущее значение';
+        delta.className = 'delta';
+      } else if (value < prev) {
+        delta.textContent = `Меньше предыдущего на ${fmt(prev - value)} — проверь цифру`;
+        delta.className = 'delta bad';
+      } else {
+        delta.textContent = `Потребление за период: +${fmt(value - prev)}`;
+        delta.className = 'delta good';
+      }
+    });
+  });
+  $('#saveBtn').addEventListener('click', confirmAndSave);
+}
+
+async function confirmAndSave() {
+  const inputs = $$('input[data-prev]');
+  const values = {};
+  for (const input of inputs) {
+    const value = Number(input.value.replace(',', '.'));
+    if (!input.value || !Number.isFinite(value) || value < Number(input.dataset.prev)) {
+      input.focus();
+      haptic('heavy');
+      toast('Проверь все четыре показания');
+      return;
+    }
+    values[input.name] = value;
+  }
+
+  const latest = state.latest;
+  const text = [
+    `Т1: ${fmt(values.t1)} (+${fmt(values.t1 - latest.t1)})`,
+    `Т2: ${fmt(values.t2)} (+${fmt(values.t2 - latest.t2)})`,
+    `Вода: ${fmt(values.water)} (+${fmt(values.water - latest.water)})`,
+    `Газ: ${fmt(values.gas)} (+${fmt(values.gas - latest.gas)})`,
+    '',
+    'Сохранить эти показания?'
+  ].join('\n');
+
+  const confirmed = tg?.showConfirm
+    ? await new Promise(resolve => tg.showConfirm(text, resolve))
+    : window.confirm(text);
+  if (!confirmed) return;
+
+  const button = $('#saveBtn');
+  button.disabled = true;
+  button.textContent = 'Сохраняю…';
+  try {
+    const result = await api('submitReadings', values);
+    notify('success');
+    toast(result.duplicate ? 'Эти показания уже были сохранены' : 'Показания сохранены');
+    state = await api('bootstrap');
+    renderAll();
+    go('home');
+  } catch (error) {
+    notify('error');
+    toast(error.message);
+  } finally {
+    button.disabled = false;
+    button.textContent = 'Проверить и сохранить';
+  }
+}
+
+function renderHistory() {
+  $('#historyContent').innerHTML = `
+    <div class="eyebrow">Архив</div><h2>История</h2>
+    <p class="lead">Показания из таблицы, последние записи сверху.</p>
+    ${state.history.map((row, index) => {
+      const prev = state.history[index + 1];
+      const delta = prev ? `+${fmt(row.t1 - prev.t1)} / +${fmt(row.t2 - prev.t2)} / +${fmt(row.water - prev.water)} / +${fmt(row.gas - prev.gas)}` : '';
+      return `<article class="glass history-card">
+        <div class="history-head"><div><b>${esc(row.date)}</b><br><span>${esc(cleanUser(row.user))}</span></div>
+        ${delta ? `<span class="pill">${delta}</span>` : ''}</div>
+        <div class="chips">
+          <div class="chip"><span>Т1</span><b>${fmt(row.t1)}</b></div>
+          <div class="chip"><span>Т2</span><b>${fmt(row.t2)}</b></div>
+          <div class="chip"><span>Вода</span><b>${fmt(row.water)}</b></div>
+          <div class="chip"><span>Газ</span><b>${fmt(row.gas)}</b></div>
+        </div>
+      </article>`;
+    }).join('')}
+    <button class="cta" data-go="add">Добавить запись</button>`;
+  bindGoButtons();
+}
+
+function cleanUser(user) {
+  return String(user || '').replace(/\s*\(ID:\s*\d+\)\s*/g, '') || 'Запись в таблице';
+}
+
+function renderTariffs() {
+  const tariffs = state.tariffs;
+  $('#tariffsContent').innerHTML = `
+    <div class="eyebrow">Расчёт</div><h2>Тарифы</h2>
+    <p class="lead">Последняя строка тарифов из таблицы: ${esc(tariffs.date || 'не найдена')}.</p>
+    ${tariffs.stale ? `<article class="glass notice" style="margin:0 0 14px"><div class="dot">!</div><div>
+      <b>Данные устарели</b><p>Значения ниже показаны для справки. Точный новый расчёт включим после обновления тарифов.</p>
+    </div></article>` : ''}
+    <div class="glass list">
+      ${tariffs.items.map(item => `<div class="row">
+        <div class="grow"><b>${esc(item.name)}</b><span>тариф из таблицы</span></div>
+        <span class="value">${fmt(item.value, item.value < 10 ? 5 : 2)}</span>
+      </div>`).join('')}
+    </div>`;
+}
+
+function renderMore() {
+  const isOwner = state.role === 'owner';
+  $('#moreContent').innerHTML = `
+    <div class="eyebrow">Ещё</div><h2>Настройки</h2>
+    <p class="lead">Доступ проверяется на сервере по Telegram-аккаунту.</p>
+    <div class="glass list">
+      <div class="row"><div class="grow"><b>Твой доступ</b><span>${isOwner ? 'Владелец: полный доступ' : 'Арендатор: сводка, история, тарифы и показания'}</span></div><span class="pill">${isOwner ? 'owner' : 'tenant'}</span></div>
+      <div class="row"><div class="grow"><b>Группа</b><span>Кнопка запуска доступна в разрешённой группе, данные — только владельцу и арендатору</span></div></div>
+      <div class="row"><div class="grow"><b>Сводка для отправки</b><span>Текст последней сводки</span></div><button class="mini-btn" id="copySummary">Копировать</button></div>
+      ${isOwner ? `<div class="row"><div class="grow"><b>Баланс</b><span>В Mini App не показываем; служебная функция остаётся только владельцу в боте</span></div><span class="pill">owner only</span></div>` : ''}
+      <div class="row"><div class="grow"><b>Тема</b><span>Автоматически, как в Telegram и iOS</span></div><span class="value">авто</span></div>
+    </div>`;
+  $('#copySummary')?.addEventListener('click', async () => {
+    const text = state.summary?.text || '';
+    try {
+      await navigator.clipboard.writeText(text);
+      toast('Сводка скопирована');
+      notify('success');
+    } catch (_) {
+      tg?.showAlert?.(text || 'Сводка пока недоступна');
+    }
+  });
+}
+
+function bindGoButtons() {
+  $$('[data-go]').forEach(button => {
+    button.onclick = () => go(button.dataset.go);
+  });
+}
+
+function renderAll() {
+  renderHome();
+  renderAdd();
+  renderHistory();
+  renderTariffs();
+  renderMore();
+  go(currentPage);
+}
+
+function showError(error) {
+  $('#loading').innerHTML = `<div class="glass error-card">
+    <div class="error-icon">!</div>
+    <h2>Не удалось открыть</h2>
+    <p>${esc(error.message || error)}</p>
+    <button class="cta" onclick="location.reload()">Попробовать ещё раз</button>
+  </div>`;
+}
+
+async function init() {
+  if (tg) {
+    tg.ready();
+    tg.expand();
+    try {
+      tg.setHeaderColor('bg_color');
+      tg.setBackgroundColor('bg_color');
+    } catch (_) {}
+  }
+  $$('.tab').forEach(button => button.addEventListener('click', () => go(button.dataset.page)));
+  try {
+    state = await api('bootstrap');
+    $('#loading').remove();
+    $('#app').hidden = false;
+    $('#tabbar').hidden = false;
+    renderAll();
+  } catch (error) {
+    showError(error);
+  }
+}
+
+init();
