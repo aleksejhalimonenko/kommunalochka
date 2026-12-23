@@ -197,13 +197,14 @@ async function confirmAndSave() {
 }
 
 function renderHistory() {
+  const isOwner = state.role === 'owner';
   $('#historyContent').innerHTML = `
     <div class="eyebrow">Архив</div><h2>История</h2>
-    <p class="lead">Показания из таблицы, последние записи сверху.</p>
+    <p class="lead">Показания из таблицы, последние записи сверху.${isOwner ? ' Свайп влево — удалить запись.' : ''}</p>
     ${state.history.map((row, index) => {
       const prev = state.history[index + 1];
       const delta = prev ? `+${fmt(row.t1 - prev.t1)} / +${fmt(row.t2 - prev.t2)} / +${fmt(row.water - prev.water)} / +${fmt(row.gas - prev.gas)}` : '';
-      return `<article class="glass history-card">
+      const card = `<article class="glass history-card">
         <div class="history-head"><div><b>${esc(row.date)}</b><br><span>${esc(cleanUser(row.user))}</span></div>
         ${delta ? `<span class="pill">${delta}</span>` : ''}</div>
         <div class="chips">
@@ -213,9 +214,92 @@ function renderHistory() {
           <div class="chip"><span>Газ</span><b>${fmt(row.gas)}</b></div>
         </div>
       </article>`;
+      if (!isOwner) return card;
+      return `<div class="swipe-wrap">
+        <button class="swipe-delete" data-delete-index="${index}" aria-label="Удалить запись">Удалить</button>
+        <div class="swipe-card">${card}</div>
+      </div>`;
     }).join('')}
     <button class="cta" data-go="add">Добавить запись</button>`;
   bindGoButtons();
+  if (isOwner) bindHistorySwipe();
+}
+
+function bindHistorySwipe() {
+  $$('.swipe-wrap').forEach(wrap => {
+    const card = $('.swipe-card', wrap);
+    let startX = 0;
+    let startY = 0;
+    let currentX = 0;
+    let dragging = false;
+
+    card.addEventListener('touchstart', event => {
+      const touch = event.touches[0];
+      startX = touch.clientX;
+      startY = touch.clientY;
+      currentX = card.classList.contains('open') ? -92 : 0;
+      dragging = false;
+      card.style.transition = 'none';
+    }, { passive: true });
+
+    card.addEventListener('touchmove', event => {
+      const touch = event.touches[0];
+      const dx = touch.clientX - startX;
+      const dy = touch.clientY - startY;
+      if (!dragging && Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy)) dragging = true;
+      if (!dragging) return;
+      const x = Math.max(-92, Math.min(0, currentX + dx));
+      card.style.transform = `translateX(${x}px)`;
+    }, { passive: true });
+
+    card.addEventListener('touchend', () => {
+      card.style.transition = '';
+      const matrix = new DOMMatrixReadOnly(getComputedStyle(card).transform);
+      const open = matrix.m41 < -46;
+      card.classList.toggle('open', open);
+      card.style.transform = '';
+      if (open) haptic('light');
+    });
+  });
+
+  $$('[data-delete-index]').forEach(button => {
+    button.onclick = async () => {
+      const row = state.history[Number(button.dataset.deleteIndex)];
+      if (!row) return;
+      const confirmed = await confirmAction(
+        `Удалить запись за ${row.date}? Т1 ${fmt(row.t1)}, Т2 ${fmt(row.t2)}, вода ${fmt(row.water)}, газ ${fmt(row.gas)}.`
+      );
+      if (!confirmed) return;
+      button.disabled = true;
+      button.textContent = '…';
+      try {
+        state = await api('deleteReading', {
+          row: row.row,
+          date: row.date,
+          t1: row.t1,
+          t2: row.t2,
+          water: row.water,
+          gas: row.gas
+        });
+        renderAll();
+        go('history');
+        toast('Запись удалена');
+        notify('success');
+      } catch (error) {
+        button.disabled = false;
+        button.textContent = 'Удалить';
+        toast(error.message || 'Не удалось удалить запись');
+        notify('error');
+      }
+    };
+  });
+}
+
+function confirmAction(message) {
+  return new Promise(resolve => {
+    if (tg?.showConfirm) tg.showConfirm(message, resolve);
+    else resolve(window.confirm(message));
+  });
 }
 
 function cleanUser(user) {
