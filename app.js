@@ -1,4 +1,5 @@
 const API_URL = 'https://script.google.com/macros/s/AKfycbyvQ_C9_34p-h5HituO5P-DGcs7ev0YBYQxh1ycEy4wyZLsvAHQQovt9MXuxonBD9dg/exec';
+const PAY_URL = 'https://www.privat24.ua/send/lcbzl';
 const tg = window.Telegram?.WebApp;
 let state = null;
 let currentPage = 'home';
@@ -78,6 +79,7 @@ function renderHome() {
       </div>
       ${summary?.details?.length ? `<div class="details">${summary.details.map(item =>
         `<div><span>${esc(item.name)}</span><b>${money(item.value)}</b></div>`).join('')}</div>` : ''}
+      ${Number.isFinite(Number(summary?.total)) ? `<button class="cta" id="payBtn">💳 Оплатити через Приват24 · ${money(summary.total)}</button>` : ''}
     </article>
     ${summary && summary.confidence && summary.confidence !== 'high' ? `<article class="glass notice"><div class="dot">!</div><div>
       <b>Сводку стоит проверить</b>
@@ -97,6 +99,32 @@ function renderHome() {
     </div></article>` : ''}
   `;
   bindGoButtons();
+  const payBtn = $('#payBtn');
+  if (payBtn) payBtn.addEventListener('click', async () => {
+    const amount = Number(summary.total).toFixed(2).replace('.', ',');
+    let copied = false;
+    try {
+      await navigator.clipboard.writeText(amount);
+      copied = true;
+    } catch (_) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = amount;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        copied = document.execCommand('copy');
+        ta.remove();
+      } catch (_) {}
+    }
+    haptic('medium');
+    toast(copied ? `Сумма ${amount} грн скопирована — вставь в Приват24` : `Сумма к оплате: ${amount} грн`);
+    setTimeout(() => {
+      if (tg?.openLink) tg.openLink(PAY_URL);
+      else window.open(PAY_URL, '_blank');
+    }, 700);
+  });
 }
 
 function field(name, label, previous, unit) {
