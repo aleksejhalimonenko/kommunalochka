@@ -347,16 +347,16 @@ function cleanUser(user) {
 
 function renderTariffs() {
   const tariffs = state.tariffs;
+  const rename = { 'Т1': 'Электричество Т1', 'Т2': 'Электричество Т2', 'Газ': 'Газ (1 куб. м)', 'Газ(доставка)': 'Газ (доставка)' };
   $('#tariffsContent').innerHTML = `
-    <div class="eyebrow">Расчёт</div><h2>Тарифы</h2>
-    <p class="lead">Последняя строка тарифов из таблицы: ${esc(tariffs.date || 'не найдена')}.</p>
-    ${tariffs.stale ? `<article class="glass notice" style="margin:0 0 14px"><div class="dot">!</div><div>
-      <b>Данные устарели</b><p>Значения ниже показаны для справки. Точный новый расчёт включим после обновления тарифов.</p>
-    </div></article>` : ''}
-    <div class="glass list">
+    <h2 class="add-title">Тарифы</h2>
+    ${tariffs.stale ? `<article class="glass notice tariff-notice"><div class="dot">!</div><div>
+      <b>Данные устарели</b> <span>· строка от ${esc(tariffs.date || 'не найдена')}, значения для справки</span>
+    </div></article>` : `<p class="lead">Строка тарифов от ${esc(tariffs.date || 'не найдена')}.</p>`}
+    <div class="glass list tariff-list">
       ${tariffs.items.map(item => `<div class="row">
-        <div class="grow"><b>${esc(item.name)}</b><span>тариф из таблицы</span></div>
-        <span class="value">${fmt(item.value, item.value < 10 ? 5 : 2)}</span>
+        <span class="tariff-name">${esc(rename[item.name] || item.name)}</span>
+        <span class="value">${fmt(item.value, item.value < 10 && item.value % 1 ? 5 : 2)} <span class="unit">грн</span></span>
       </div>`).join('')}
     </div>`;
 }
