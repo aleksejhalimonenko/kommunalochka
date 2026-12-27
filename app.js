@@ -414,7 +414,8 @@ function adminRowsHtml() {
     <div class="row"><div class="grow"><b>🧾 Тарифы</b><span>Сохранятся новой строкой в таблицу с сегодняшней датой</span></div></div>
     ${tariffFields.map(([key,name]) => `<div class="row"><div class="grow"><span>${name}</span></div><input class="access-input" data-tariff="${key}" inputmode="decimal" style="max-width:110px" value="${esc(tv[key] ?? '')}"></div>`).join('')}
     <div class="row"><button class="mini-btn" id="tariffsSave" style="flex:1">Сохранить тарифы</button></div>
-    <div class="row"><div class="grow"><b>🧹 Фото-лог</b><span>Удалить записи распознавания старше 30 дней</span></div><button class="mini-btn" id="photoLogClean">Очистить</button></div>`;
+    <div class="row"><div class="grow"><b>🧹 Фото-лог</b><span>Удалить записи распознавания старше 30 дней</span></div><button class="mini-btn" id="photoLogClean">Очистить</button></div>
+    <div class="row"><div class="grow"><b>🗂 Кэш приложения</b><span>Сбросить сохранённые данные на этом телефоне и загрузить заново</span></div><button class="mini-btn" id="cacheClean">Очистить</button></div>`;
 }
 
 
@@ -554,6 +555,13 @@ function renderMore() {
       const r = await api('cleanPhotoLog', {});
       toast('Удалено записей: ' + (r.removed ?? 0)); notify('success');
     } catch (e) { toast(e.message || 'Не удалось'); }
+  });
+
+  $('#cacheClean')?.addEventListener('click', () => {
+    try { localStorage.removeItem('kommunalochka-cache'); } catch (_) {}
+    toast('Кэш очищен, перезагружаю');
+    notify('success');
+    setTimeout(() => location.reload(), 600);
   });
   $('#copySummary')?.addEventListener('click', async () => {
     const text = state.summary?.text || '';
