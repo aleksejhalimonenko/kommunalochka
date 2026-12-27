@@ -41,3 +41,7 @@ h1{font-size:38px;line-height:1.02;letter-spacing:-.045em;margin:0 2px 8px}h2{fo
 .swipe-wrap{position:relative;margin-bottom:11px;border-radius:28px;overflow:hidden}.swipe-wrap .history-card{margin-bottom:0}.swipe-card{position:relative;z-index:1;transition:transform .24s ease;touch-action:pan-y}.swipe-card.open{transform:translateX(-92px)}.swipe-delete{position:absolute;z-index:0;top:0;right:0;bottom:0;width:92px;border:0;background:linear-gradient(145deg,#ff453a,#d70015);color:#fff;font:inherit;font-weight:800;cursor:pointer}.swipe-delete:disabled{opacity:.65}
 
 .access-input{flex:1;min-width:0;padding:10px 12px;border-radius:12px;border:1px solid var(--border,rgba(128,128,128,.3));background:transparent;color:inherit;font:inherit}
+
+html[data-theme="light"]{color-scheme:light;--bg:#edf3ff;--text:#101828;--muted:#687386;--card:rgba(255,255,255,.62);--card-strong:rgba(255,255,255,.84);--stroke:rgba(255,255,255,.78);--tab:rgba(250,252,255,.74);--field:rgba(255,255,255,.72)}
+html[data-theme="dark"]{color-scheme:dark;--bg:#070b14;--text:#f5f7fb;--muted:#9aa7ba;--card:rgba(28,36,52,.58);--card-strong:rgba(35,45,65,.8);--stroke:rgba(255,255,255,.16);--tab:rgba(22,29,43,.74);--field:rgba(255,255,255,.08)}
+.access-actions{display:flex;gap:8px;flex-shrink:0}

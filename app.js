@@ -3,6 +3,13 @@ const PAY_URL = 'https://www.privat24.ua/send/lcbzl';
 const tg = window.Telegram?.WebApp;
 let state = null;
 let currentPage = 'home';
+function applyTheme() {
+  const theme = localStorage.getItem('kommunalochka-theme') || 'auto';
+  if (theme === 'auto') document.documentElement.removeAttribute('data-theme');
+  else document.documentElement.dataset.theme = theme;
+  return theme;
+}
+applyTheme();
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
@@ -352,17 +359,22 @@ function renderTariffs() {
 
 
 function accessRowsHtml() {
-  const access = state.settings?.access || { tenants: [], groups: [] };
+  const access = state.settings?.access || { tenants: [], groups: [], tenantLabels: {}, groupLabels: {}, mutedGroups: [] };
+  const row = (id, kind) => {
+    const label = (kind === 'tenant' ? access.tenantLabels : access.groupLabels)?.[id];
+    const muted = kind === 'group' && (access.mutedGroups || []).includes(id);
+    return `<div class="row"><div class="grow"><b>${esc(label || id)}</b>${label ? `<span>${esc(id)}</span>` : ''}${muted ? '<span>бот отключён в этой группе</span>' : ''}</div><div class="access-actions">${kind === 'group' ? `<button class="mini-btn" data-group-mute="${esc(id)}">${muted ? 'Вкл' : 'Откл'}</button>` : ''}<button class="mini-btn" data-access-remove="${kind}:${esc(id)}">Убрать</button></div></div>`;
+  };
   const list = (items, kind) => items.length
-    ? items.map(id => `<div class="row"><div class="grow"><b>${esc(id)}</b></div><button class="mini-btn" data-access-remove="${kind}:${esc(id)}">Убрать</button></div>`).join('')
+    ? items.map(id => row(id, kind)).join('')
     : '<div class="row"><div class="grow"><span>Пока пусто</span></div></div>';
   return `
     <div class="row"><div class="grow"><b>👥 Арендаторы</b><span>Доступ к приложению и фото-показаниям по Telegram ID</span></div></div>
     ${list(access.tenants, 'tenant')}
-    <div class="row"><input class="access-input" id="newTenantId" inputmode="numeric" placeholder="ID нового арендатора"><button class="mini-btn" id="addTenant">Добавить</button></div>
+    <div class="row"><input class="access-input" id="newTenantId" inputmode="numeric" placeholder="ID арендатора"><input class="access-input" id="newTenantLabel" placeholder="Имя"><button class="mini-btn" id="addTenant">Добавить</button></div>
     <div class="row"><div class="grow"><b>💬 Группы</b><span>Куда бот шлёт уведомления и где работает приложение</span></div></div>
     ${list(access.groups, 'group')}
-    <div class="row"><input class="access-input" id="newGroupId" inputmode="numeric" placeholder="ID новой группы"><button class="mini-btn" id="addGroup">Добавить</button></div>`;
+    <div class="row"><input class="access-input" id="newGroupId" inputmode="numeric" placeholder="ID группы"><input class="access-input" id="newGroupLabel" placeholder="Название"><button class="mini-btn" id="addGroup">Добавить</button></div>`;
 }
 
 async function accessAction(action, payload) {
@@ -378,14 +390,12 @@ function renderMore() {
     <div class="eyebrow">Ещё</div><h2>Настройки</h2>
     <p class="lead">Доступ проверяется на сервере по Telegram-аккаунту.</p>
     <div class="glass list">
-      <div class="row"><div class="grow"><b>Твой доступ</b><span>${isOwner ? 'Владелец: полный доступ' : 'Арендатор: сводка, история, тарифы и показания'}</span></div><span class="pill">${isOwner ? 'owner' : 'tenant'}</span></div>
-      <div class="row"><div class="grow"><b>Группа</b><span>Кнопка запуска доступна в разрешённой группе, данные — только владельцу и арендатору</span></div></div>
+      <div class="row"><div class="grow"><b>${esc(state.user?.firstName || 'Твой доступ')}${state.user?.username ? ' @' + esc(state.user.username) : ''}</b><span>${isOwner ? 'Владелец: полный доступ, настройки и управление доступом' : 'Арендатор: сводка, история, тарифы и показания'}</span></div><span class="pill">${isOwner ? 'owner' : 'tenant'}</span></div>
       <div class="row"><div class="grow"><b>Сводка для отправки</b><span>Текст последней сводки</span></div><button class="mini-btn" id="copySummary">Копировать</button></div>
-      ${isOwner ? `<div class="row"><div class="grow"><b>Баланс</b><span>В Mini App не показываем; служебная функция остаётся только владельцу в боте</span></div><span class="pill">owner only</span></div>` : ''}
       ${isOwner ? `<div class="row"><div class="grow"><b>⚡ Сповіщення про відключення світла</b><span>Письма Сумиобленерго бот шлёт в группу каждый час проверки</span></div><button class="mini-btn" id="powerOutageToggle">${state.settings?.powerOutageNotify === false ? 'Выкл' : 'Вкл'}</button></div>` : ''}
       ${isOwner ? `<div class="row"><div class="grow"><b>📷 Розпізнавання показів з фото</b><span>Бот читає фото лічильників у групі</span></div><button class="mini-btn" id="photoReadingsToggle">${state.settings?.photoReadingsEnabled === false ? 'Выкл' : 'Вкл'}</button></div>` : ''}
       ${isOwner ? accessRowsHtml() : ''}
-      <div class="row"><div class="grow"><b>Тема</b><span>Автоматически, как в Telegram и iOS</span></div><span class="value">авто</span></div>
+      <div class="row"><div class="grow"><b>Тема</b><span>Только на этом телефоне</span></div><button class="mini-btn" id="themeToggle">${({auto:'Авто',light:'Светлая',dark:'Тёмная'})[localStorage.getItem('kommunalochka-theme') || 'auto']}</button></div>
     </div>`;
   $('#powerOutageToggle')?.addEventListener('click', async (event) => {
     const btn = event.currentTarget;
@@ -423,13 +433,13 @@ function renderMore() {
   $('#addTenant')?.addEventListener('click', async () => {
     const id = $('#newTenantId').value.trim();
     if (!id) return;
-    try { await accessAction('addTenantId', { id }); toast('Арендатор добавлен'); }
+    try { await accessAction('addTenantId', { id, label: $('#newTenantLabel').value.trim() }); toast('Арендатор добавлен'); }
     catch (error) { toast(error.message || 'Не удалось добавить'); }
   });
   $('#addGroup')?.addEventListener('click', async () => {
     const id = $('#newGroupId').value.trim();
     if (!id) return;
-    try { await accessAction('addGroupId', { id }); toast('Группа добавлена'); }
+    try { await accessAction('addGroupId', { id, label: $('#newGroupLabel').value.trim() }); toast('Группа добавлена'); }
     catch (error) { toast(error.message || 'Не удалось добавить'); }
   });
   $$('[data-access-remove]').forEach(btn => btn.addEventListener('click', async () => {
@@ -439,6 +449,20 @@ function renderMore() {
       toast('Убрано');
     } catch (error) { toast(error.message || 'Не удалось убрать'); }
   }));
+  $$('[data-group-mute]').forEach(btn => btn.addEventListener('click', async () => {
+    const id = btn.dataset.groupMute;
+    const muted = !(state.settings?.access?.mutedGroups || []).includes(id);
+    try { await accessAction('setGroupMuted', { id, muted }); toast(muted ? 'Бот отключён в группе' : 'Бот включён в группе'); }
+    catch (error) { toast(error.message || 'Не удалось'); }
+  }));
+  $('#themeToggle')?.addEventListener('click', (event) => {
+    const order = ['auto', 'light', 'dark'];
+    const next = order[(order.indexOf(localStorage.getItem('kommunalochka-theme') || 'auto') + 1) % 3];
+    localStorage.setItem('kommunalochka-theme', next);
+    applyTheme();
+    event.currentTarget.textContent = ({auto:'Авто',light:'Светлая',dark:'Тёмная'})[next];
+    notify('success');
+  });
   $('#copySummary')?.addEventListener('click', async () => {
     const text = state.summary?.text || '';
     try {
