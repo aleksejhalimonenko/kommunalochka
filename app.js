@@ -384,6 +384,30 @@ async function accessAction(action, payload) {
   notify('success');
 }
 
+
+function adminRowsHtml() {
+  const st = state.settings || {};
+  const reminder = st.reminder || { enabled: true, day: 28 };
+  const status = st.status || {};
+  const tv = st.tariffValues || {};
+  const tariffFields = [
+    ['t1','Электричество Т1, грн/кВт·ч'],['t2','Электричество Т2, грн/кВт·ч'],
+    ['waterSupply','Вода, грн/м³'],['waterDrain','Канализация, грн/м³'],
+    ['waterSub','Абонплата вода, грн'],['drainSub','Абонплата канализация, грн'],
+    ['gas','Газ, грн/м³'],['gasDelivery','Доставка газа, грн'],
+    ['rentService','Квартплата, грн'],['garbage','Вывоз мусора, грн'],
+    ['heating','Тепло, грн'],['maintenance','Техобслуживание, грн']
+  ];
+  return `
+    <div class="row"><div class="grow"><b>💧 Напоминание о показаниях</b><span>Бот напоминает в группу, если показаний нет</span></div><button class="mini-btn" id="reminderToggle">${reminder.enabled === false ? 'Выкл' : 'Вкл'}</button></div>
+    <div class="row"><div class="grow"><b>День напоминания</b><span>25–31 число, повтор в последний день месяца</span></div><input class="access-input" id="reminderDay" inputmode="numeric" style="max-width:70px" value="${esc(reminder.day ?? 28)}"><button class="mini-btn" id="reminderDaySave">OK</button></div>
+    <div class="row"><div class="grow"><b>🏠 Аренда, грн</b><span>Подставляется при записи показаний</span></div><input class="access-input" id="rentAmount" inputmode="decimal" style="max-width:110px" value="${esc(st.rentAmount ?? '')}" placeholder="2300"><button class="mini-btn" id="rentSave">OK</button></div>
+    <div class="row"><div class="grow"><b>📊 Статус</b><span>Последнее письмо об отключении: ${esc(status.lastOutageEmail || '—')}<br>Последние показания: ${esc(status.lastReadingsDate || '—')}</span></div></div>
+    <div class="row"><div class="grow"><b>🧾 Тарифы</b><span>Сохранятся новой строкой в таблицу с сегодняшней датой</span></div></div>
+    ${tariffFields.map(([key,name]) => `<div class="row"><div class="grow"><span>${name}</span></div><input class="access-input" data-tariff="${key}" inputmode="decimal" style="max-width:110px" value="${esc(tv[key] ?? '')}"></div>`).join('')}
+    <div class="row"><button class="mini-btn" id="tariffsSave" style="flex:1">Сохранить тарифы</button></div>`;
+}
+
 function renderMore() {
   const isOwner = state.role === 'owner';
   $('#moreContent').innerHTML = `
@@ -395,6 +419,7 @@ function renderMore() {
       ${isOwner ? `<div class="row"><div class="grow"><b>⚡ Сповіщення про відключення світла</b><span>Письма Сумиобленерго бот шлёт в группу каждый час проверки</span></div><button class="mini-btn" id="powerOutageToggle">${state.settings?.powerOutageNotify === false ? 'Выкл' : 'Вкл'}</button></div>` : ''}
       ${isOwner ? `<div class="row"><div class="grow"><b>📷 Розпізнавання показів з фото</b><span>Бот читає фото лічильників у групі</span></div><button class="mini-btn" id="photoReadingsToggle">${state.settings?.photoReadingsEnabled === false ? 'Выкл' : 'Вкл'}</button></div>` : ''}
       ${isOwner ? accessRowsHtml() : ''}
+      ${isOwner ? adminRowsHtml() : ''}
       <div class="row"><div class="grow"><b>Тема</b><span>Только на этом телефоне</span></div><button class="mini-btn" id="themeToggle">${({auto:'Авто',light:'Светлая',dark:'Тёмная'})[localStorage.getItem('kommunalochka-theme') || 'auto']}</button></div>
     </div>`;
   $('#powerOutageToggle')?.addEventListener('click', async (event) => {
@@ -462,6 +487,41 @@ function renderMore() {
     applyTheme();
     event.currentTarget.textContent = ({auto:'Авто',light:'Светлая',dark:'Тёмная'})[next];
     notify('success');
+  });
+
+  $('#reminderToggle')?.addEventListener('click', async () => {
+    const cur = state.settings?.reminder || { enabled: true, day: 28 };
+    try {
+      const r = await api('setReadingsReminder', { enabled: cur.enabled === false, day: cur.day ?? 28 });
+      state.settings = { ...(state.settings || {}), reminder: r.reminder };
+      renderMore(); toast('Сохранено'); notify('success');
+    } catch (e) { toast(e.message || 'Не удалось'); }
+  });
+  $('#reminderDaySave')?.addEventListener('click', async () => {
+    const cur = state.settings?.reminder || { enabled: true, day: 28 };
+    const day = Number($('#reminderDay').value);
+    try {
+      const r = await api('setReadingsReminder', { enabled: cur.enabled !== false, day });
+      state.settings = { ...(state.settings || {}), reminder: r.reminder };
+      renderMore(); toast('День напоминания сохранён'); notify('success');
+    } catch (e) { toast(e.message || 'Не удалось'); }
+  });
+  $('#rentSave')?.addEventListener('click', async () => {
+    const amount = Number(String($('#rentAmount').value).replace(',', '.'));
+    try {
+      const r = await api('setRentAmount', { amount });
+      state.settings = { ...(state.settings || {}), rentAmount: r.rentAmount };
+      toast('Аренда сохранена'); notify('success');
+    } catch (e) { toast(e.message || 'Не удалось'); }
+  });
+  $('#tariffsSave')?.addEventListener('click', async () => {
+    const tariffs = {};
+    $$('[data-tariff]').forEach(inp => { tariffs[inp.dataset.tariff] = Number(String(inp.value).replace(',', '.')); });
+    try {
+      const r = await api('setTariffs', { tariffs });
+      if (r.tariffValues) state.settings = { ...(state.settings || {}), tariffValues: r.tariffValues };
+      toast('Тарифы сохранены'); notify('success');
+    } catch (e) { toast(e.message || 'Не удалось'); }
   });
   $('#copySummary')?.addEventListener('click', async () => {
     const text = state.summary?.text || '';
