@@ -415,7 +415,8 @@ function adminRowsHtml() {
     ${tariffFields.map(([key,name]) => `<div class="row"><div class="grow"><span>${name}</span></div><input class="access-input" data-tariff="${key}" inputmode="decimal" style="max-width:110px" value="${esc(tv[key] ?? '')}"></div>`).join('')}
     <div class="row"><button class="mini-btn" id="tariffsSave" style="flex:1">Сохранить тарифы</button></div>
     <div class="row"><div class="grow"><b>🧹 Фото-лог</b><span>Удалить записи распознавания старше 30 дней</span></div><button class="mini-btn" id="photoLogClean">Очистить</button></div>
-    <div class="row"><div class="grow"><b>🗂 Кэш приложения</b><span>Сбросить сохранённые данные на этом телефоне и загрузить заново</span></div><button class="mini-btn" id="cacheClean">Очистить</button></div>`;
+    <div class="row"><div class="grow"><b>🗂 Кэш приложения</b><span>Сбросить сохранённые данные на этом телефоне и загрузить заново</span></div><button class="mini-btn" id="cacheClean">Очистить</button></div>
+    <div class="row"><div class="grow"><b>🗂 Кэш у всех</b><span>Сбросить кэш у всех пользователей при следующем открытии приложения</span></div><button class="mini-btn" id="cacheCleanAll">Очистить всем</button></div>`;
 }
 
 
@@ -563,6 +564,14 @@ function renderMore() {
     notify('success');
     setTimeout(() => location.reload(), 600);
   });
+
+  $('#cacheCleanAll')?.addEventListener('click', async () => {
+    try {
+      await api('bumpCacheVersion', {});
+      try { localStorage.removeItem('kommunalochka-cache'); } catch (_) {}
+      toast('Кэш у всех будет сброшен'); notify('success');
+    } catch (e) { toast(e.message || 'Не удалось'); }
+  });
   $('#copySummary')?.addEventListener('click', async () => {
     const text = state.summary?.text || '';
     try {
@@ -622,7 +631,13 @@ async function init() {
     showApp();
   }
   try {
-    state = await api('bootstrap');
+    const fresh = await api('bootstrap');
+    const seenVersion = Number(localStorage.getItem('kommunalochka-cache-version') || 0);
+    if (fresh.cacheVersion && fresh.cacheVersion !== seenVersion) {
+      try { localStorage.removeItem('kommunalochka-cache'); } catch (_) {}
+      try { localStorage.setItem('kommunalochka-cache-version', String(fresh.cacheVersion)); } catch (_) {}
+    }
+    state = fresh;
     try { localStorage.setItem('kommunalochka-cache', JSON.stringify(state)); } catch (_) {}
     showApp();
   } catch (error) {
