@@ -614,6 +614,24 @@ async function init() {
     } catch (_) {}
   }
   $$('.tab').forEach(button => button.addEventListener('click', () => go(button.dataset.page)));
+  $('#refreshBtn')?.addEventListener('click', async () => {
+    const btn = $('#refreshBtn');
+    if (btn.classList.contains('spinning')) return;
+    btn.classList.add('spinning');
+    haptic('light');
+    try {
+      state = await api('bootstrap');
+      try { localStorage.setItem('kommunalochka-cache', JSON.stringify(state)); } catch (_) {}
+      renderAll();
+      toast('Обновлено');
+      notify('success');
+    } catch (_) {
+      toast('Не удалось обновить');
+      notify('error');
+    } finally {
+      btn.classList.remove('spinning');
+    }
+  });
   if (new Date().getDate() >= 28) $('.tab-add')?.classList.add('due');
   const showApp = () => {
     $('#loading')?.remove();
