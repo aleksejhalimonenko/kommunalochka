@@ -108,7 +108,6 @@ function renderHome() {
   const rentPeriod = (periodText.match(/Оренда\s*\(([^)]+)\)/i) || [])[1] || '';
   const utilitiesPeriod = (periodText.match(/КП\s*\(([^)]+)\)/i) || [])[1] || '';
   $('#homeContent').innerHTML = `
-    <div class="eyebrow">Последняя сводка${summary?.period ? ' · ' + esc(summary.period) : ''}</div>
     <h1>Всё по квартире — в одном месте</h1>
     <article class="glass hero">
       <small>К оплате по последней сводке</small>
