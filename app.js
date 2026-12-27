@@ -105,20 +105,18 @@ async function payFlow(total) {
 function renderHome() {
   const { latest, consumption, summary, tariffs } = state;
   $('#homeContent').innerHTML = `
-    <div class="eyebrow">Последняя сводка</div>
-    <h1>Всё по квартире —<br>в одном месте</h1>
-    <p class="lead">${esc(summary?.period || 'Показания, история и тарифы')}</p>
+    <div class="eyebrow">Последняя сводка${summary?.period ? ' · ' + esc(summary.period) : ''}</div>
+    <h1>Всё по квартире — в одном месте</h1>
     <article class="glass hero">
       <small>К оплате по последней сводке</small>
       <div class="amount">${fmt(summary?.total, 2)} <span>грн</span></div>
-      <p>Аренда и коммунальные услуги из последней сформированной сводки.</p>
       <div class="split">
         <div><span>Аренда</span><b>${money(summary?.rent)}</b></div>
         <div><span>Коммуналка</span><b>${money(summary?.utilities)}</b></div>
       </div>
       ${summary?.details?.length ? `<div class="details">${summary.details.map(item =>
         `<div><span>${esc(item.name)}</span><b>${money(item.value)}</b></div>`).join('')}</div>` : ''}
-      ${Number.isFinite(Number(summary?.total)) ? `<button class="cta" id="payBtn">💳 Оплатити через Приват24 · ${money(summary.total)}</button>` : ''}
+      ${Number.isFinite(Number(summary?.total)) ? `<button class="cta" id="payBtn">💳 Оплатити через Приват24<br>${money(summary.total)}</button>` : ''}
     </article>
     ${summary && summary.confidence && summary.confidence !== 'high' ? `<article class="glass notice"><div class="dot">!</div><div>
       <b>Сводку стоит проверить</b>
