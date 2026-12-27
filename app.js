@@ -361,6 +361,7 @@ function renderMore() {
       <div class="row"><div class="grow"><b>Сводка для отправки</b><span>Текст последней сводки</span></div><button class="mini-btn" id="copySummary">Копировать</button></div>
       ${isOwner ? `<div class="row"><div class="grow"><b>Баланс</b><span>В Mini App не показываем; служебная функция остаётся только владельцу в боте</span></div><span class="pill">owner only</span></div>` : ''}
       ${isOwner ? `<div class="row"><div class="grow"><b>⚡ Сповіщення про відключення світла</b><span>Письма Сумиобленерго бот шлёт в группу каждый час проверки</span></div><button class="mini-btn" id="powerOutageToggle">${state.settings?.powerOutageNotify === false ? 'Выкл' : 'Вкл'}</button></div>` : ''}
+      ${isOwner ? `<div class="row"><div class="grow"><b>📷 Розпізнавання показів з фото</b><span>Бот читає фото лічильників у групі</span></div><button class="mini-btn" id="photoReadingsToggle">${state.settings?.photoReadingsEnabled === false ? 'Выкл' : 'Вкл'}</button></div>` : ''}
       <div class="row"><div class="grow"><b>Тема</b><span>Автоматически, как в Telegram и iOS</span></div><span class="value">авто</span></div>
     </div>`;
   $('#powerOutageToggle')?.addEventListener('click', async (event) => {
@@ -372,6 +373,22 @@ function renderMore() {
       state.settings = { ...(state.settings || {}), powerOutageNotify: result.powerOutageNotify };
       btn.textContent = result.powerOutageNotify ? 'Вкл' : 'Выкл';
       toast(result.powerOutageNotify ? 'Сповіщення про відключення увімкнено' : 'Сповіщення про відключення вимкнено');
+      notify('success');
+    } catch (error) {
+      toast(error.message || 'Не удалось сохранить настройку');
+    } finally {
+      btn.disabled = false;
+    }
+  });
+  $('#photoReadingsToggle')?.addEventListener('click', async (event) => {
+    const btn = event.currentTarget;
+    const next = state.settings?.photoReadingsEnabled === false;
+    btn.disabled = true;
+    try {
+      const result = await api('setPhotoReadingsEnabled', { enabled: next });
+      state.settings = { ...(state.settings || {}), photoReadingsEnabled: result.photoReadingsEnabled };
+      btn.textContent = result.photoReadingsEnabled ? 'Вкл' : 'Выкл';
+      toast(result.photoReadingsEnabled ? 'Розпізнавання з фото увімкнено' : 'Розпізнавання з фото вимкнено');
       notify('success');
     } catch (error) {
       toast(error.message || 'Не удалось сохранить настройку');
