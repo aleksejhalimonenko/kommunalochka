@@ -70,6 +70,38 @@ function meterCard(iconClass, symbol, label, value, unit, delta) {
   </article>`;
 }
 
+
+async function payFlow(total) {
+  const amount = Number(total).toFixed(2).replace('.', ',');
+  let copied = false;
+  try { await navigator.clipboard.writeText(amount); copied = true; }
+  catch (_) {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = amount; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      copied = document.execCommand('copy'); ta.remove();
+    } catch (_) {}
+  }
+  haptic('medium');
+  const message = copied
+    ? 'Сума ' + amount + ' грн скопійована. Вставте її у Приват24 у поле суми.'
+    : 'Сума до оплати: ' + amount + ' грн. Введіть її у Приват24.';
+  const open = () => { if (tg?.openLink) tg.openLink(PAY_URL); else window.open(PAY_URL, '_blank'); };
+  if (tg?.showPopup) {
+    tg.showPopup({
+      title: 'Оплата через Приват24',
+      message,
+      buttons: [
+        { id: 'open', type: 'default', text: 'Відкрити Приват24' },
+        { id: 'cancel', type: 'cancel', text: 'Скасувати' }
+      ]
+    }, (buttonId) => { if (buttonId === 'open') open(); });
+  } else if (window.confirm(message)) {
+    open();
+  }
+}
+
 function renderHome() {
   const { latest, consumption, summary, tariffs } = state;
   $('#homeContent').innerHTML = `
@@ -107,31 +139,7 @@ function renderHome() {
   `;
   bindGoButtons();
   const payBtn = $('#payBtn');
-  if (payBtn) payBtn.addEventListener('click', async () => {
-    const amount = Number(summary.total).toFixed(2).replace('.', ',');
-    let copied = false;
-    try {
-      await navigator.clipboard.writeText(amount);
-      copied = true;
-    } catch (_) {
-      try {
-        const ta = document.createElement('textarea');
-        ta.value = amount;
-        ta.style.position = 'fixed';
-        ta.style.opacity = '0';
-        document.body.appendChild(ta);
-        ta.select();
-        copied = document.execCommand('copy');
-        ta.remove();
-      } catch (_) {}
-    }
-    haptic('medium');
-    toast(copied ? `Сумма ${amount} грн скопирована — вставь в Приват24` : `Сумма к оплате: ${amount} грн`);
-    setTimeout(() => {
-      if (tg?.openLink) tg.openLink(PAY_URL);
-      else window.open(PAY_URL, '_blank');
-    }, 700);
-  });
+  if (payBtn) payBtn.addEventListener('click', () => payFlow(summary.total));
 }
 
 function field(name, label, previous, unit) {
@@ -534,14 +542,7 @@ function renderMore() {
     } catch (e) { toast(e.message || 'Не удалось'); }
   });
 
-  $('#tenantPay')?.addEventListener('click', async () => {
-    const total = state.summary?.total;
-    const amount = Number(total).toFixed(2).replace('.', ',');
-    try { await navigator.clipboard.writeText(amount); } catch (_) {}
-    toast('Сума ' + amount + ' грн скопійована — вставте у Приват24');
-    notify('success');
-    setTimeout(() => { if (tg?.openLink) tg.openLink(PAY_URL); else window.open(PAY_URL, '_blank'); }, 700);
-  });
+  $('#tenantPay')?.addEventListener('click', () => payFlow(state.summary?.total));
   $('#tenantAsk')?.addEventListener('click', () => {
     const url = 'https://t.me/KommunalochkaforKievska29_bot';
     if (tg?.openTelegramLink) tg.openTelegramLink(url); else window.open(url, '_blank');
