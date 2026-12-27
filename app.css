@@ -5,7 +5,7 @@ html,body{margin:0;min-height:100%;font-family:-apple-system,BlinkMacSystemFont,
 body{overflow-x:hidden}body:before,body:after{content:"";position:fixed;border-radius:50%;filter:blur(55px);pointer-events:none;z-index:-1}
 body:before{width:340px;height:340px;left:-130px;top:-90px;background:rgba(50,173,230,.48)}
 body:after{width:380px;height:380px;right:-170px;top:28%;background:rgba(175,82,222,.34)}
-:root{--safe-top:max(56px,env(safe-area-inset-top,0px),var(--tg-content-safe-area-inset-top,0px));--safe-bottom:max(env(safe-area-inset-bottom,0px),var(--tg-content-safe-area-inset-bottom,0px))}
+:root{--safe-top:max(68px,env(safe-area-inset-top,0px),var(--tg-content-safe-area-inset-top,0px));--safe-bottom:max(env(safe-area-inset-bottom,0px),var(--tg-content-safe-area-inset-bottom,0px))}
 .app{max-width:520px;margin:auto;padding:calc(18px + var(--safe-top)) 16px calc(112px + var(--safe-bottom))}
 .top{display:flex;align-items:center;justify-content:space-between;margin:2px 2px 18px}.brand{display:flex;align-items:center;gap:11px}
 .logo{width:44px;height:44px;border-radius:15px;display:grid;place-items:center;color:#fff;font-size:23px;background:linear-gradient(145deg,#32ade6,#007aff 55%,#5856d6);box-shadow:0 12px 28px rgba(0,122,255,.32),inset 0 1px 0 rgba(255,255,255,.65)}
