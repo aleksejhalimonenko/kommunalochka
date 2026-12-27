@@ -104,6 +104,9 @@ async function payFlow(total) {
 
 function renderHome() {
   const { latest, consumption, summary, tariffs } = state;
+  const periodText = summary?.period || '';
+  const rentPeriod = (periodText.match(/Оренда\s*\(([^)]+)\)/i) || [])[1] || '';
+  const utilitiesPeriod = (periodText.match(/КП\s*\(([^)]+)\)/i) || [])[1] || '';
   $('#homeContent').innerHTML = `
     <div class="eyebrow">Последняя сводка${summary?.period ? ' · ' + esc(summary.period) : ''}</div>
     <h1>Всё по квартире — в одном месте</h1>
@@ -111,8 +114,8 @@ function renderHome() {
       <small>К оплате по последней сводке</small>
       <div class="amount">${fmt(summary?.total, 2)} <span>грн</span></div>
       <div class="split">
-        <div><span>Аренда</span><b>${money(summary?.rent)}</b></div>
-        <div><span>Коммуналка</span><b>${money(summary?.utilities)}</b></div>
+        <div><span>Аренда${rentPeriod ? ' · ' + esc(rentPeriod) : ''}</span><b>${money(summary?.rent)}</b></div>
+        <div><span>Коммуналка${utilitiesPeriod ? ' · ' + esc(utilitiesPeriod) : ''}</span><b>${money(summary?.utilities)}</b></div>
       </div>
       ${summary?.details?.length ? `<div class="details">${summary.details.map(item =>
         `<div><span>${esc(item.name)}</span><b>${money(item.value)}</b></div>`).join('')}</div>` : ''}
