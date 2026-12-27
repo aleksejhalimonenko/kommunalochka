@@ -52,9 +52,11 @@ html[data-theme="dark"]{color-scheme:dark;--bg:#070b14;--text:#f5f7fb;--muted:#9
 .tariff-notice{align-items:center;padding:10px 13px;margin:0 0 10px;border-radius:18px}
 .tariff-notice .dot{width:30px;height:30px;border-radius:10px}
 .tariff-notice span{color:var(--muted);font-size:13px}
+.tariff-notice b{display:inline}
 .tariff-list{padding:2px 14px}
-.tariff-list .row{padding:9px 0}
-.tariff-name{font-size:14px;font-weight:650}
+.tariff-list .row{padding:9px 0;justify-content:space-between}
+.tariff-list .value{margin-left:auto}
+.tariff-name{font-size:14px;font-weight:650;color:var(--text)}
 .tariff-list .value{white-space:nowrap;font-size:15px}
 
 .avatar svg{width:20px;height:20px}
