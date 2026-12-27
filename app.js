@@ -142,33 +142,29 @@ function renderHome() {
   if (payBtn) payBtn.addEventListener('click', () => payFlow(summary.total));
 }
 
-function field(name, label, previous, unit) {
+function field(name, label, previous, unit, color, icon) {
   return `<div class="field">
-    <label>${label} <span>было ${fmt(previous)}</span></label>
+    <div class="icon ${color}">${icon}</div>
+    <div class="field-name"><b>${label}</b><div class="delta">было ${fmt(previous)}</div></div>
     <div class="input-wrap">
       <input inputmode="decimal" autocomplete="off" name="${name}" data-prev="${previous}" placeholder="${previous}">
       <span class="unit">${unit}</span>
     </div>
-    <div class="delta">Введите текущее значение</div>
   </div>`;
 }
 
 function renderAdd() {
   const latest = state.latest;
   $('#addContent').innerHTML = `
-    <div class="eyebrow">Новые показания</div><h2>Внести показания</h2>
-    <p class="lead">Приложение сразу покажет потребление и не даст случайно ввести значение меньше предыдущего.</p>
+    <h2 class="add-title">Внести показания</h2>
     <form id="readingsForm" class="glass form">
-      ${field('t1', 'Электричество Т1', latest.t1, 'кВт·ч')}
-      ${field('t2', 'Электричество Т2', latest.t2, 'кВт·ч')}
-      ${field('water', 'Вода', latest.water, 'м³')}
-      ${field('gas', 'Газ', latest.gas, 'м³')}
+      ${field('t1', 'Т1', latest.t1, 'кВт·ч', 'yellow', '⚡')}
+      ${field('t2', 'Т2', latest.t2, 'кВт·ч', 'purple', '◐')}
+      ${field('water', 'Вода', latest.water, 'м³', 'cyan', '●')}
+      ${field('gas', 'Газ', latest.gas, 'м³', 'orange', '◆')}
     </form>
     <button class="cta" id="saveBtn">Проверить и сохранить</button>
-    <article class="glass notice"><div class="dot">✓</div><div>
-      <b>Сначала проверка, потом запись</b>
-      <p>Перед сохранением покажем потребление за период и попросим подтверждение.</p>
-    </div></article>`;
+    <div class="add-note">✓ Сначала проверка, потом запись</div>`;
 
   $$('input[data-prev]').forEach(input => {
     const delta = input.closest('.field').querySelector('.delta');
@@ -177,13 +173,13 @@ function renderAdd() {
       const value = Number(input.value.replace(',', '.'));
       const prev = Number(input.dataset.prev);
       if (!input.value || !Number.isFinite(value)) {
-        delta.textContent = 'Введите текущее значение';
+        delta.textContent = 'было ' + fmt(prev);
         delta.className = 'delta';
       } else if (value < prev) {
-        delta.textContent = `Меньше предыдущего на ${fmt(prev - value)} — проверь цифру`;
+        delta.textContent = `⚠️ меньше на ${fmt(prev - value)}`;
         delta.className = 'delta bad';
       } else {
-        delta.textContent = `Потребление за период: +${fmt(value - prev)}`;
+        delta.textContent = `✓ +${fmt(value - prev)} за период`;
         delta.className = 'delta good';
       }
     });
