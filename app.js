@@ -408,6 +408,16 @@ function adminRowsHtml() {
     <div class="row"><button class="mini-btn" id="tariffsSave" style="flex:1">Сохранить тарифы</button></div>`;
 }
 
+
+function tenantRowsHtml() {
+  const total = state.summary?.total;
+  return `
+    <div class="row"><div class="grow"><b>📷 Як подати покази фото</b><span>Надішліть 4 фото лічильників у групу: Т1, Т2, воду та газ. Порядок не важливий. Для електрики: фото екрана Т1, кнопка «Перегляд» на лічильнику, фото Т2. Бот покаже сводку — натисніть «Підтвердити».</span></div></div>
+    <div class="row"><div class="grow"><b>🗓 Коли подавати</b><span>З 28 числа до кінця місяця. Бот нагадає, якщо показів ще немає.</span></div></div>
+    ${Number.isFinite(total) ? `<div class="row"><div class="grow"><b>💳 Оплата</b><span>Сума до оплати: ${fmt(total, 2)} грн. Сума скопіюється, вставте її у Приват24.</span></div><button class="mini-btn" id="tenantPay">Приват24</button></div>` : ''}
+    <div class="row"><div class="grow"><b>❓ Питання</b><span>Напишіть власнику у Telegram</span></div><button class="mini-btn" id="tenantAsk">Написати</button></div>`;
+}
+
 function renderMore() {
   const isOwner = state.role === 'owner';
   $('#moreContent').innerHTML = `
@@ -419,7 +429,7 @@ function renderMore() {
       ${isOwner ? `<div class="row"><div class="grow"><b>⚡ Сповіщення про відключення світла</b><span>Письма Сумиобленерго бот шлёт в группу каждый час проверки</span></div><button class="mini-btn" id="powerOutageToggle">${state.settings?.powerOutageNotify === false ? 'Выкл' : 'Вкл'}</button></div>` : ''}
       ${isOwner ? `<div class="row"><div class="grow"><b>📷 Розпізнавання показів з фото</b><span>Бот читає фото лічильників у групі</span></div><button class="mini-btn" id="photoReadingsToggle">${state.settings?.photoReadingsEnabled === false ? 'Выкл' : 'Вкл'}</button></div>` : ''}
       ${isOwner ? accessRowsHtml() : ''}
-      ${isOwner ? adminRowsHtml() : ''}
+      ${isOwner ? adminRowsHtml() : tenantRowsHtml()}
       <div class="row"><div class="grow"><b>Тема</b><span>Только на этом телефоне</span></div><button class="mini-btn" id="themeToggle">${({auto:'Авто',light:'Светлая',dark:'Тёмная'})[localStorage.getItem('kommunalochka-theme') || 'auto']}</button></div>
     </div>`;
   $('#powerOutageToggle')?.addEventListener('click', async (event) => {
@@ -522,6 +532,19 @@ function renderMore() {
       if (r.tariffValues) state.settings = { ...(state.settings || {}), tariffValues: r.tariffValues };
       toast('Тарифы сохранены'); notify('success');
     } catch (e) { toast(e.message || 'Не удалось'); }
+  });
+
+  $('#tenantPay')?.addEventListener('click', async () => {
+    const total = state.summary?.total;
+    const amount = Number(total).toFixed(2).replace('.', ',');
+    try { await navigator.clipboard.writeText(amount); } catch (_) {}
+    toast('Сума ' + amount + ' грн скопійована — вставте у Приват24');
+    notify('success');
+    setTimeout(() => { if (tg?.openLink) tg.openLink(PAY_URL); else window.open(PAY_URL, '_blank'); }, 700);
+  });
+  $('#tenantAsk')?.addEventListener('click', () => {
+    const url = 'https://t.me/KommunalochkaforKievska29_bot';
+    if (tg?.openTelegramLink) tg.openTelegramLink(url); else window.open(url, '_blank');
   });
   $('#copySummary')?.addEventListener('click', async () => {
     const text = state.summary?.text || '';
