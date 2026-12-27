@@ -350,6 +350,28 @@ function renderTariffs() {
     </div>`;
 }
 
+
+function accessRowsHtml() {
+  const access = state.settings?.access || { tenants: [], groups: [] };
+  const list = (items, kind) => items.length
+    ? items.map(id => `<div class="row"><div class="grow"><b>${esc(id)}</b></div><button class="mini-btn" data-access-remove="${kind}:${esc(id)}">Убрать</button></div>`).join('')
+    : '<div class="row"><div class="grow"><span>Пока пусто</span></div></div>';
+  return `
+    <div class="row"><div class="grow"><b>👥 Арендаторы</b><span>Доступ к приложению и фото-показаниям по Telegram ID</span></div></div>
+    ${list(access.tenants, 'tenant')}
+    <div class="row"><input class="access-input" id="newTenantId" inputmode="numeric" placeholder="ID нового арендатора"><button class="mini-btn" id="addTenant">Добавить</button></div>
+    <div class="row"><div class="grow"><b>💬 Группы</b><span>Куда бот шлёт уведомления и где работает приложение</span></div></div>
+    ${list(access.groups, 'group')}
+    <div class="row"><input class="access-input" id="newGroupId" inputmode="numeric" placeholder="ID новой группы"><button class="mini-btn" id="addGroup">Добавить</button></div>`;
+}
+
+async function accessAction(action, payload) {
+  const result = await api(action, payload);
+  state.settings = { ...(state.settings || {}), access: result.access };
+  renderMore();
+  notify('success');
+}
+
 function renderMore() {
   const isOwner = state.role === 'owner';
   $('#moreContent').innerHTML = `
@@ -362,6 +384,7 @@ function renderMore() {
       ${isOwner ? `<div class="row"><div class="grow"><b>Баланс</b><span>В Mini App не показываем; служебная функция остаётся только владельцу в боте</span></div><span class="pill">owner only</span></div>` : ''}
       ${isOwner ? `<div class="row"><div class="grow"><b>⚡ Сповіщення про відключення світла</b><span>Письма Сумиобленерго бот шлёт в группу каждый час проверки</span></div><button class="mini-btn" id="powerOutageToggle">${state.settings?.powerOutageNotify === false ? 'Выкл' : 'Вкл'}</button></div>` : ''}
       ${isOwner ? `<div class="row"><div class="grow"><b>📷 Розпізнавання показів з фото</b><span>Бот читає фото лічильників у групі</span></div><button class="mini-btn" id="photoReadingsToggle">${state.settings?.photoReadingsEnabled === false ? 'Выкл' : 'Вкл'}</button></div>` : ''}
+      ${isOwner ? accessRowsHtml() : ''}
       <div class="row"><div class="grow"><b>Тема</b><span>Автоматически, как в Telegram и iOS</span></div><span class="value">авто</span></div>
     </div>`;
   $('#powerOutageToggle')?.addEventListener('click', async (event) => {
@@ -396,6 +419,26 @@ function renderMore() {
       btn.disabled = false;
     }
   });
+
+  $('#addTenant')?.addEventListener('click', async () => {
+    const id = $('#newTenantId').value.trim();
+    if (!id) return;
+    try { await accessAction('addTenantId', { id }); toast('Арендатор добавлен'); }
+    catch (error) { toast(error.message || 'Не удалось добавить'); }
+  });
+  $('#addGroup')?.addEventListener('click', async () => {
+    const id = $('#newGroupId').value.trim();
+    if (!id) return;
+    try { await accessAction('addGroupId', { id }); toast('Группа добавлена'); }
+    catch (error) { toast(error.message || 'Не удалось добавить'); }
+  });
+  $$('[data-access-remove]').forEach(btn => btn.addEventListener('click', async () => {
+    const [kind, id] = btn.dataset.accessRemove.split(':');
+    try {
+      await accessAction(kind === 'tenant' ? 'removeTenantId' : 'removeGroupId', { id });
+      toast('Убрано');
+    } catch (error) { toast(error.message || 'Не удалось убрать'); }
+  }));
   $('#copySummary')?.addEventListener('click', async () => {
     const text = state.summary?.text || '';
     try {
