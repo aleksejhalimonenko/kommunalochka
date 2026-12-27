@@ -618,6 +618,7 @@ async function init() {
     } catch (_) {}
   }
   $$('.tab').forEach(button => button.addEventListener('click', () => go(button.dataset.page)));
+  if (new Date().getDate() >= 28) $('.tab-add')?.classList.add('due');
   const showApp = () => {
     $('#loading')?.remove();
     $('#app').hidden = false;
