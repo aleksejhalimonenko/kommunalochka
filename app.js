@@ -413,7 +413,8 @@ function adminRowsHtml() {
     <div class="row"><div class="grow"><b>📊 Статус</b><span>Последнее письмо об отключении: ${esc(status.lastOutageEmail || '—')}<br>Последние показания: ${esc(status.lastReadingsDate || '—')}</span></div></div>
     <div class="row"><div class="grow"><b>🧾 Тарифы</b><span>Сохранятся новой строкой в таблицу с сегодняшней датой</span></div></div>
     ${tariffFields.map(([key,name]) => `<div class="row"><div class="grow"><span>${name}</span></div><input class="access-input" data-tariff="${key}" inputmode="decimal" style="max-width:110px" value="${esc(tv[key] ?? '')}"></div>`).join('')}
-    <div class="row"><button class="mini-btn" id="tariffsSave" style="flex:1">Сохранить тарифы</button></div>`;
+    <div class="row"><button class="mini-btn" id="tariffsSave" style="flex:1">Сохранить тарифы</button></div>
+    <div class="row"><div class="grow"><b>🧹 Фото-лог</b><span>Удалить записи распознавания старше 30 дней</span></div><button class="mini-btn" id="photoLogClean">Очистить</button></div>`;
 }
 
 
@@ -547,6 +548,13 @@ function renderMore() {
     const url = 'https://t.me/KommunalochkaforKievska29_bot';
     if (tg?.openTelegramLink) tg.openTelegramLink(url); else window.open(url, '_blank');
   });
+
+  $('#photoLogClean')?.addEventListener('click', async () => {
+    try {
+      const r = await api('cleanPhotoLog', {});
+      toast('Удалено записей: ' + (r.removed ?? 0)); notify('success');
+    } catch (e) { toast(e.message || 'Не удалось'); }
+  });
   $('#copySummary')?.addEventListener('click', async () => {
     const text = state.summary?.text || '';
     try {
@@ -593,14 +601,24 @@ async function init() {
     } catch (_) {}
   }
   $$('.tab').forEach(button => button.addEventListener('click', () => go(button.dataset.page)));
-  try {
-    state = await api('bootstrap');
-    $('#loading').remove();
+  const showApp = () => {
+    $('#loading')?.remove();
     $('#app').hidden = false;
     $('#tabbar').hidden = false;
     renderAll();
+  };
+  let cached = null;
+  try { cached = JSON.parse(localStorage.getItem('kommunalochka-cache') || 'null'); } catch (_) {}
+  if (cached && cached.role) {
+    state = cached;
+    showApp();
+  }
+  try {
+    state = await api('bootstrap');
+    try { localStorage.setItem('kommunalochka-cache', JSON.stringify(state)); } catch (_) {}
+    showApp();
   } catch (error) {
-    showError(error);
+    if (!cached) showError(error);
   }
 }
 
