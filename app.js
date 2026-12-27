@@ -235,11 +235,78 @@ async function confirmAndSave() {
   }
 }
 
+let chartField = 't1';
+const CHART_FIELDS = [
+  { key: 't1', label: '⚡ Т1', unit: 'кВт·ч', cls: 'bar-yellow' },
+  { key: 't2', label: '◐ Т2', unit: 'кВт·ч', cls: 'bar-purple' },
+  { key: 'water', label: '● Вода', unit: 'м³', cls: 'bar-cyan' },
+  { key: 'gas', label: '◆ Газ', unit: 'м³', cls: 'bar-orange' }
+];
+const MONTHS_SHORT = ['янв','фев','мар','апр','май','июн','июл','авг','сен','окт','ноя','дек'];
+
+function chartHtml() {
+  const rows = state.history.slice().reverse();
+  const points = [];
+  for (let i = 1; i < rows.length; i++) {
+    const m = String(rows[i].date).match(/^(\d{2})\.(\d{2})\.(\d{4})/);
+    points.push({
+      month: m ? MONTHS_SHORT[Number(m[2]) - 1] : '',
+      year: m ? m[3] : '',
+      t1: rows[i].t1 - rows[i - 1].t1,
+      t2: rows[i].t2 - rows[i - 1].t2,
+      water: rows[i].water - rows[i - 1].water,
+      gas: rows[i].gas - rows[i - 1].gas
+    });
+  }
+  const last = points.slice(-12);
+  if (!last.length) return '';
+  const field = CHART_FIELDS.find(f => f.key === chartField);
+  const max = Math.max(...last.map(pt => Math.max(0, pt[chartField])), 1);
+  const bars = last.map((pt, i) => {
+    const val = Math.max(0, pt[chartField]);
+    const h = Math.max(3, Math.round(val / max * 118));
+    return `<div class="bar-col" data-bar="${i}">
+      <div class="bar ${field.cls}${i === last.length - 1 ? ' last' : ''}" style="height:${h}px"></div>
+      <div class="bar-month">${esc(pt.month)}</div>
+    </div>`;
+  }).join('');
+  const lp = last[last.length - 1];
+  return `<article class="glass chart-card">
+    <div class="seg">${CHART_FIELDS.map(f =>
+      `<button class="seg-btn${f.key === chartField ? ' active' : ''}" data-chart="${f.key}">${f.label}</button>`).join('')}
+    </div>
+    <div class="chart">${bars}</div>
+    <div class="chart-cap" id="chartCap"><b>${esc(lp.month)} ${esc(lp.year)}</b>: ${fmt(Math.max(0, lp[chartField]))} ${field.unit} · нажми столбик</div>
+  </article>`;
+}
+
+function bindChart() {
+  $$('[data-chart]').forEach(btn => btn.addEventListener('click', () => {
+    chartField = btn.dataset.chart;
+    haptic('light');
+    renderHistory();
+  }));
+  const rows = state.history.slice().reverse();
+  const points = [];
+  for (let i = 1; i < rows.length; i++) {
+    const m = String(rows[i].date).match(/^(\d{2})\.(\d{2})\.(\d{4})/);
+    points.push({ month: m ? MONTHS_SHORT[Number(m[2]) - 1] : '', year: m ? m[3] : '', value: rows[i][chartField] - rows[i - 1][chartField] });
+  }
+  const last = points.slice(-12);
+  const field = CHART_FIELDS.find(f => f.key === chartField);
+  $$('[data-bar]').forEach(el => el.addEventListener('click', () => {
+    const pt = last[Number(el.dataset.bar)];
+    if (!pt) return;
+    haptic('light');
+    $('#chartCap').innerHTML = `<b>${esc(pt.month)} ${esc(pt.year)}</b>: ${fmt(Math.max(0, pt.value))} ${field.unit}`;
+  }));
+}
+
 function renderHistory() {
   const isOwner = state.role === 'owner';
   $('#historyContent').innerHTML = `
-    <div class="eyebrow">Архив</div><h2>История</h2>
-    <p class="lead">Показания из таблицы, последние записи сверху.${isOwner ? ' Свайп влево — удалить запись.' : ''}</p>
+    <h2 class="add-title">История</h2>
+    ${chartHtml()}
     ${state.history.map((row, index) => {
       const prev = state.history[index + 1];
       const delta = prev ? `+${fmt(row.t1 - prev.t1)} / +${fmt(row.t2 - prev.t2)} / +${fmt(row.water - prev.water)} / +${fmt(row.gas - prev.gas)}` : '';
@@ -261,6 +328,7 @@ function renderHistory() {
     }).join('')}
     <button class="cta" data-go="add">Добавить запись</button>`;
   bindGoButtons();
+  bindChart();
   if (isOwner) bindHistorySwipe();
 }
 

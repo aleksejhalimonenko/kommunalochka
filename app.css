@@ -62,3 +62,19 @@ html[data-theme="dark"]{color-scheme:dark;--bg:#070b14;--text:#f5f7fb;--muted:#9
 .avatar svg{width:20px;height:20px}
 .avatar.spinning svg{animation:spin .8s linear infinite}
 .avatar:active{transform:scale(.94)}
+
+.chart-card{padding:14px;margin-bottom:14px}
+.seg{display:flex;gap:2px;background:rgba(130,145,170,.14);border-radius:14px;padding:3px;margin-bottom:14px}
+.seg-btn{flex:1;border:0;background:transparent;color:var(--muted);font:inherit;font-size:12px;font-weight:700;padding:7px 2px;border-radius:11px;cursor:pointer}
+.seg-btn.active{color:var(--text);background:var(--card-strong);box-shadow:0 3px 10px rgba(53,83,145,.18)}
+.chart{display:flex;align-items:flex-end;gap:3px;height:150px}
+.bar-col{flex:1;display:flex;flex-direction:column;align-items:center;gap:5px;height:100%;justify-content:flex-end;cursor:pointer}
+.bar{width:100%;max-width:22px;border-radius:7px 7px 3px 3px;opacity:.55;box-shadow:inset 0 1px 0 rgba(255,255,255,.55)}
+.bar.last{opacity:1}
+.bar-yellow{background:linear-gradient(180deg,#ffcc02,#ff9500)}
+.bar-purple{background:linear-gradient(180deg,#bf5af2,#5e5ce6)}
+.bar-cyan{background:linear-gradient(180deg,#64d2ff,#0a84ff)}
+.bar-orange{background:linear-gradient(180deg,#ff9f0a,#ff453a)}
+.bar-month{font-size:10px;color:var(--muted);font-weight:650}
+.chart-cap{text-align:center;font-size:13px;color:var(--muted);margin-top:10px;min-height:18px}
+.chart-cap b{color:var(--text)}
