@@ -113,8 +113,8 @@ function renderHome() {
       <small>К оплате по последней сводке</small>
       <div class="amount">${fmt(summary?.total, 2)} <span>грн</span></div>
       <div class="split">
-        <div><span>Аренда${rentPeriod ? ' · ' + esc(rentPeriod) : ''}</span><b>${money(summary?.rent)}</b></div>
-        <div><span>Коммуналка${utilitiesPeriod ? ' · ' + esc(utilitiesPeriod) : ''}</span><b>${money(summary?.utilities)}</b></div>
+        <div><span>Аренда${rentPeriod ? '<br>' + esc(rentPeriod) : ''}</span><b>${money(summary?.rent)}</b></div>
+        <div><span>Коммуналка${utilitiesPeriod ? '<br>' + esc(utilitiesPeriod) : ''}</span><b>${money(summary?.utilities)}</b></div>
       </div>
       ${summary?.details?.length ? `<div class="details">${summary.details.map(item =>
         `<div><span>${esc(item.name)}</span><b>${money(item.value)}</b></div>`).join('')}</div>` : ''}
